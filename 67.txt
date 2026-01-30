@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>TERMO</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+:root {
+    --bg: #121213;
+    --empty: #3a3a3c;
+    --absent: #3a3a3c;
+    --present: #b59f3b;
+    --correct: #538d4e;
+    --text: #ffffff;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Arial, Helvetica, sans-serif;
+    display: flex;
+    justify-content: center;
+}
+
+.container {
+    max-width: 500px;
+    width: 100%;
+    padding: 10px;
+    text-align: center;
+}
+
+header {
+    border-bottom: 1px solid #3a3a3c;
+    padding: 10px 0;
+    font-size: 28px;
+    font-weight: bold;
+}
+
+.message {
+    height: 24px;
+    margin: 10px 0;
+}
+
+.grid {
+    display: grid;
+    grid-template-rows: repeat(6, 1fr);
+    gap: 5px;
+    margin: 20px 0;
+}
+
+.row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 5px;
+}
+
+.tile {
+    width: 62px;
+    height: 62px;
+    border: 2px solid var(--empty);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 32px;
+    font-weight: bold;
+    text-transform: uppercase;
+}
+
+.tile.correct { background: var(--correct); border-color: var(--correct); }
+.tile.present { background: var(--present); border-color: var(--present); }
+.tile.absent  { background: var(--absent); border-color: var(--absent); }
+
+.keyboard {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.key-row {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+}
+
+.key {
+    padding: 14px;
+    min-width: 40px;
+    background: #818384;
+    color: #000;
+    font-weight: bold;
+    border-radius: 4px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.key.large {
+    min-width: 70px;
+}
+
+.key.correct { background: var(--correct); color: #fff; }
+.key.present { background: var(--present); color: #fff; }
+.key.absent  { background: var(--absent); color: #fff; }
+
+.flip {
+    animation: flip 0.6s ease forwards;
+}
+
+@keyframes flip {
+    0% { transform: rotateX(0); }
+    50% { transform: rotateX(90deg); }
+    100% { transform: rotateX(0); }
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>TERMO</header>
+<div class="message" id="message"></div>
+
+<div class="grid" id="grid"></div>
+
+<div class="keyboard" id="keyboard"></div>
+
+</div>
+
+<script>
+const palavras = [
+  "carta","festa","piano","amigo","livro",
+  "tempo","noite","verde","linha","sonho"
+];
+
+const palavra = palavras[Math.floor(Math.random()*palavras.length)];
+const maxTentativas = 6;
+let tentativa = 0;
+let coluna = 0;
+let acabou = false;
+
+const grid = document.getElementById("grid");
+const message = document.getElementById("message");
+
+// criar grid
+for (let i=0;i<maxTentativas;i++){
+  const row = document.createElement("div");
+  row.className="row";
+  for (let j=0;j<5;j++){
+    const tile=document.createElement("div");
+    tile.className="tile";
+    row.appendChild(tile);
+  }
+  grid.appendChild(row);
+}
+
+// teclado
+const teclado = [
+  ["q","w","e","r","t","y","u","i","o","p"],
+  ["a","s","d","f","g","h","j","k","l"],
+  ["enter","z","x","c","v","b","n","m","del"]
+];
+
+const keyboardDiv=document.getElementById("keyboard");
+
+teclado.forEach(linha=>{
+  const row=document.createElement("div");
+  row.className="key-row";
+  linha.forEach(k=>{
+    const key=document.createElement("div");
+    key.className="key";
+    if(k==="enter"||k==="del") key.classList.add("large");
+    key.textContent=k==="del"?"⌫":k;
+    key.onclick=()=>handleKey(k);
+    row.appendChild(key);
+  });
+  keyboardDiv.appendChild(row);
+});
+
+document.addEventListener("keydown",e=>{
+  if(acabou) return;
+  let k=e.key.toLowerCase();
+  if(k==="backspace") k="del";
+  if(k==="enter"||k.match(/^[a-z]$/)) handleKey(k);
+});
+
+function handleKey(k){
+  if(acabou) return;
+
+  const row=grid.children[tentativa];
+
+  if(k==="del" && coluna>0){
+    coluna--;
+    row.children[coluna].textContent="";
+  }
+
+  else if(k==="enter"){
+    if(coluna<5){
+      showMsg("Palavra incompleta");
+      return;
+    }
+    checarPalavra();
+  }
+
+  else if(coluna<5 && k.length===1){
+    row.children[coluna].textContent=k;
+    coluna++;
+  }
+}
+
+function checarPalavra(){
+  const row=grid.children[tentativa];
+  let palpite="";
+  for(let i=0;i<5;i++) palpite+=row.children[i].textContent;
+
+  const restantes=palavra.split("");
+
+  for(let i=0;i<5;i++){
+    const tile=row.children[i];
+    setTimeout(()=>{
+      tile.classList.add("flip");
+      if(palpite[i]===palavra[i]){
+        tile.classList.add("correct");
+        restantes[i]=null;
+        pintarTecla(palpite[i],"correct");
+      }
+    },i*300);
+  }
+
+  setTimeout(()=>{
+    for(let i=0;i<5;i++){
+      const tile=row.children[i];
+      if(!tile.classList.contains("correct")){
+        if(restantes.includes(palpite[i])){
+          tile.classList.add("present");
+          restantes[restantes.indexOf(palpite[i])]=null;
+          pintarTecla(palpite[i],"present");
+        } else {
+          tile.classList.add("absent");
+          pintarTecla(palpite[i],"absent");
+        }
+      }
+    }
+
+    if(palpite===palavra){
+      showMsg("🎉 Você acertou!");
+      acabou=true;
+    } else {
+      tentativa++;
+      coluna=0;
+      if(tentativa===maxTentativas){
+        showMsg(`A palavra era ${palavra.toUpperCase()}`);
+        acabou=true;
+      }
+    }
+  },1600);
+}
+
+function pintarTecla(letra,classe){
+  document.querySelectorAll(".key").forEach(k=>{
+    if(k.textContent===letra.toUpperCase()){
+      k.classList.remove("correct","present","absent");
+      k.classList.add(classe);
+    }
+  });
+}
+
+function showMsg(txt){
+  message.textContent=txt;
+}
+</script>
+
+</body>
+</html>
